@@ -1,0 +1,19 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver
+    environment:
+      SA_PASSWORD: "TuPassword123!"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+
+  app:
+    build: .
+    depends_on:
+      - db
+    environment:
+      - DB_HOST=sqlserver
+      - DB_USER=sa
+      - DB_PASS=TuPassword123!
+      - DB_NAME=TuBaseDeDatos

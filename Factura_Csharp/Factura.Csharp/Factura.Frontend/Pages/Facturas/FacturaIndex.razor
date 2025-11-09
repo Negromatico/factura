@@ -1,0 +1,151 @@
+﻿@page "/facturas"
+@using Factura.Frontend.Models
+@using Factura.Frontend.Services
+@inject FacturaService FacturaService
+@inject NavigationManager Navigation
+
+<PageTitle>Facturas</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Lista de Facturas</h3>
+        <button class="btn btn-danger" @onclick="NuevaFactura">
+            <i class="bi bi-plus-circle"></i> Nueva Factura
+        </button>
+    </div>
+
+    @if (loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border text-danger" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+        </div>
+    }
+    else if (facturas == null || !facturas.Any())
+    {
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No hay facturas registradas.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-danger">
+                    <tr>
+                        <th>Número</th>
+                        <th>Cliente</th>
+                        <th>Fecha</th>
+                        <th>Subtotal</th>
+                        <th>Impuesto</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var factura in facturas)
+                    {
+                        <tr>
+                            <td><strong>@factura.NumeroFactura</strong></td>
+                            <td>@factura.Cliente?.Nombre</td>
+                            <td>@factura.Fecha.ToShortDateString()</td>
+                            <td>@factura.Subtotal.ToString("C", new System.Globalization.CultureInfo("es-CO"))</td>
+                            <td>@factura.Impuesto.ToString("C", new System.Globalization.CultureInfo("es-CO"))</td>
+                            <td><strong>@factura.Total.ToString("C", new System.Globalization.CultureInfo("es-CO"))</strong></td>
+                            <td>
+                                <span class="badge @GetEstadoBadgeClass(factura.Estado)">
+                                    @factura.Estado
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-info" @onclick="() => VerDetalle(factura.Id)">
+                                    <i class="bi bi-eye"></i> Ver
+                                </button>
+                                @if (factura.Estado == "Pendiente")
+                                {
+                                    <button class="btn btn-sm btn-success ms-1" @onclick="() => MarcarComoPagada(factura.Id)">
+                                        <i class="bi bi-check-circle"></i> Pagada
+                                    </button>
+                                    <button class="btn btn-sm btn-warning ms-1" @onclick="() => AnularFactura(factura.Id)">
+                                        <i class="bi bi-x-circle"></i> Anular
+                                    </button>
+                                    <button class="btn btn-sm btn-danger ms-1" @onclick="() => EliminarFactura(factura.Id)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Models.Factura> facturas = new();
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarFacturas();
+    }
+
+    private async Task CargarFacturas()
+    {
+        loading = true;
+        facturas = await FacturaService.GetFacturasAsync();
+        loading = false;
+    }
+
+    private void NuevaFactura()
+    {
+        Navigation.NavigateTo("/facturas/crear");
+    }
+
+    private void VerDetalle(int id)
+    {
+        Navigation.NavigateTo($"/facturas/detalle/{id}");
+    }
+
+    private async Task MarcarComoPagada(int id)
+    {
+        await CambiarEstado(id, "Pagada");
+    }
+
+    private async Task AnularFactura(int id)
+    {
+        await CambiarEstado(id, "Anulada");
+    }
+
+    private async Task CambiarEstado(int id, string estado)
+    {
+        var resultado = await FacturaService.ActualizarEstadoAsync(id, estado);
+        if (resultado)
+        {
+            await CargarFacturas();
+        }
+    }
+
+    private async Task EliminarFactura(int id)
+    {
+        var resultado = await FacturaService.DeleteFacturaAsync(id);
+        if (resultado)
+        {
+            await CargarFacturas();
+        }
+    }
+
+    private string GetEstadoBadgeClass(string estado)
+    {
+        return estado switch
+        {
+            "Pagada" => "bg-success",
+            "Pendiente" => "bg-warning",
+            "Anulada" => "bg-secondary",
+            _ => "bg-info"
+        };
+    }
+}

@@ -1,0 +1,77 @@
+@page "/productos"
+@using Factura.Frontend.Models
+
+<PageTitle>Productos</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Lista de Productos</h3>
+        <button class="btn btn-success" @onclick="NuevoProducto">
+            <i class="bi bi-plus-circle"></i> Nuevo Producto
+        </button>
+    </div>
+
+    @if (loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border text-success" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+        </div>
+    }
+    else if (productos == null || !productos.Any())
+    {
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No hay productos registrados.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-success">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Precio</th>
+                        <th>Stock</th>
+                        <th>Categoría</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var producto in productos)
+                    {
+                        <tr>
+                            <td>@producto.Id</td>
+                            <td>@producto.Nombre</td>
+                            <td>@producto.Descripcion</td>
+                            <td>@producto.Precio.ToString("C", new System.Globalization.CultureInfo("es-CO"))</td>
+                            <td>
+                                <span class="badge @(producto.Stock > 10 ? "bg-success" : producto.Stock > 0 ? "bg-warning" : "bg-danger")">
+                                    @producto.Stock
+                                </span>
+                            </td>
+                            <td>@producto.Categoria</td>
+                            <td>
+                                <span class="badge @(producto.Activo ? "bg-success" : "bg-secondary")">
+                                    @(producto.Activo ? "Activo" : "Inactivo")
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-warning" @onclick="() => EditarProducto(producto.Id)">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </button>
+                                <button class="btn btn-sm btn-danger ms-1" @onclick="() => EliminarProducto(producto.Id)">
+                                    <i class="bi bi-trash"></i> Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

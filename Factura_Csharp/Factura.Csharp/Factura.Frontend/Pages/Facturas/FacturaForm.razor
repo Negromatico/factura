@@ -1,0 +1,298 @@
+@page "/facturas/crear"
+@using Factura.Frontend.Models
+@using Factura.Frontend.Services
+@inject FacturaService FacturaService
+@inject ClienteService ClienteService
+@inject ProductoService ProductoService
+@inject NavigationManager Navigation
+
+<PageTitle>Nueva Factura</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header bg-danger text-white">
+            <h4>Nueva Factura</h4>
+        </div>
+        <div class="card-body">
+            @if (loading)
+            {
+                <div class="text-center">
+                    <div class="spinner-border text-danger" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label">Cliente *</label>
+                        <select class="form-select" @onchange="SeleccionarCliente">
+                            <option value="">Seleccione un cliente...</option>
+                            @foreach (var cliente in clientes)
+                            {
+                                <option value="@cliente.Id">@cliente.Nombre - @cliente.Email</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Observaciones</label>
+                        <input type="text" class="form-control" @bind="observaciones" />
+                    </div>
+                </div>
+
+                <hr />
+
+                <h5 class="mb-3">Agregar Productos</h5>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Producto</label>
+                        <select class="form-select" @bind="productoSeleccionadoId">
+                            <option value="0">Seleccione un producto...</option>
+                            @foreach (var producto in productos)
+                            {
+                                <option value="@producto.Id">
+                                    @producto.Nombre - @producto.Precio.ToString("C", new System.Globalization.CultureInfo("es-CO")) (Stock: @producto.Stock)
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Cantidad</label>
+                        <input type="number" class="form-control" @bind="cantidad" min="1" />
+                    </div>
+
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button class="btn btn-primary w-100" @onclick="AgregarProducto">
+                            <i class="bi bi-plus-circle"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(mensajeError))
+                {
+                    <div class="alert alert-danger">
+                        @mensajeError
+                    </div>
+                }
+
+                @if (detalles.Any())
+                {
+                    <div class="table-responsive mt-4">
+                        <table class="table table-bordered">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Precio Unitario</th>
+                                    <th>Subtotal</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var detalle in detalles)
+                                {
+                                    <tr>
+                                        <td>@detalle.Producto?.Nombre</td>
+                                        <td>@detalle.Cantidad</td>
+                                        <td>@detalle.PrecioUnitario.ToString("C", new System.Globalization.CultureInfo("es-CO"))</td>
+                                        <td>@detalle.Subtotal.ToString("C", new System.Globalization.CultureInfo("es-CO"))</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-danger" @onclick="() => EliminarDetalle(detalle)">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="3" class="text-end"><strong>Subtotal:</strong></td>
+                                    <td colspan="2"><strong>@subtotal.ToString("C", new System.Globalization.CultureInfo("es-CO"))</strong></td>
+                                </tr>
+                                <tr>
+                                    <td colspan="3" class="text-end"><strong>IVA (19%):</strong></td>
+                                    <td colspan="2"><strong>@impuesto.ToString("C", new System.Globalization.CultureInfo("es-CO"))</strong></td>
+                                </tr>
+                                <tr class="table-danger">
+                                    <td colspan="3" class="text-end"><strong>TOTAL:</strong></td>
+                                    <td colspan="2"><strong>@total.ToString("C", new System.Globalization.CultureInfo("es-CO"))</strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+
+                <div class="d-flex justify-content-between mt-4">
+                    <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                        <i class="bi bi-x-circle"></i> Cancelar
+                    </button>
+                    <button type="button" class="btn btn-danger" @onclick="GuardarFactura" disabled="@(guardando || !detalles.Any() || clienteSeleccionadoId == 0)">
+                        @if (guardando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                        }
+                        <i class="bi bi-save"></i> Guardar Factura
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Cliente> clientes = new();
+    private List<Producto> productos = new();
+    private List<DetalleFactura> detalles = new();
+
+    private int clienteSeleccionadoId = 0;
+    private int productoSeleccionadoId = 0;
+    private int cantidad = 1;
+    private string observaciones = string.Empty;
+
+    private decimal subtotal = 0;
+    private decimal impuesto = 0;
+    private decimal total = 0;
+
+    private bool loading = true;
+    private bool guardando = false;
+    private string mensajeError = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        loading = true;
+        clientes = await ClienteService.GetClientesAsync();
+        productos = await ProductoService.GetProductosActivosAsync();
+        loading = false;
+    }
+
+    private void SeleccionarCliente(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int clienteId))
+        {
+            clienteSeleccionadoId = clienteId;
+        }
+    }
+
+    private void AgregarProducto()
+    {
+        mensajeError = string.Empty;
+
+        if (productoSeleccionadoId == 0)
+        {
+            mensajeError = "Debe seleccionar un producto";
+            return;
+        }
+
+        if (cantidad <= 0)
+        {
+            mensajeError = "La cantidad debe ser mayor a 0";
+            return;
+        }
+
+        var producto = productos.FirstOrDefault(p => p.Id == productoSeleccionadoId);
+        if (producto == null)
+        {
+            mensajeError = "Producto no encontrado";
+            return;
+        }
+
+        if (producto.Stock < cantidad)
+        {
+            mensajeError = $"Stock insuficiente. Disponible: {producto.Stock}";
+            return;
+        }
+
+        var detalleExistente = detalles.FirstOrDefault(d => d.ProductoId == productoSeleccionadoId);
+        if (detalleExistente != null)
+        {
+            mensajeError = "El producto ya está agregado. Elimínelo y vuelva a agregarlo con la cantidad correcta.";
+            return;
+        }
+
+        var detalle = new DetalleFactura
+        {
+            ProductoId = producto.Id,
+            Producto = producto,
+            Cantidad = cantidad,
+            PrecioUnitario = producto.Precio,
+            Subtotal = cantidad * producto.Precio,
+            Total = cantidad * producto.Precio
+        };
+
+        detalles.Add(detalle);
+        CalcularTotales();
+
+        productoSeleccionadoId = 0;
+        cantidad = 1;
+    }
+
+    private void EliminarDetalle(DetalleFactura detalle)
+    {
+        detalles.Remove(detalle);
+        CalcularTotales();
+    }
+
+    private void CalcularTotales()
+    {
+        subtotal = detalles.Sum(d => d.Subtotal);
+        impuesto = subtotal * 0.19m;
+        total = subtotal + impuesto;
+    }
+
+    private async Task GuardarFactura()
+    {
+        mensajeError = string.Empty;
+
+        if (clienteSeleccionadoId == 0)
+        {
+            mensajeError = "Debe seleccionar un cliente";
+            return;
+        }
+
+        if (!detalles.Any())
+        {
+            mensajeError = "Debe agregar al menos un producto";
+            return;
+        }
+
+        guardando = true;
+
+        var factura = new Models.Factura
+        {
+            ClienteId = clienteSeleccionadoId,
+            Observaciones = observaciones,
+            DetallesFactura = detalles.Select(d => new DetalleFactura
+            {
+                ProductoId = d.ProductoId,
+                Cantidad = d.Cantidad
+            }).ToList()
+        };
+
+        var resultado = await FacturaService.CreateFacturaAsync(factura);
+
+        guardando = false;
+
+        if (resultado != null)
+        {
+            Navigation.NavigateTo("/facturas");
+        }
+        else
+        {
+            mensajeError = "Error al crear la factura. Verifique el stock de los productos.";
+        }
+    }
+
+    private void Cancelar()
+    {
+        Navigation.NavigateTo("/facturas");
+    }
+}

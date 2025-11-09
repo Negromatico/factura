@@ -1,0 +1,6 @@
+@Factura.Backend_HostAddress = http://localhost:5037
+
+GET {{Factura.Backend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

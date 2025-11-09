@@ -1,0 +1,95 @@
+@page "/productos/crear"
+@page "/productos/editar/{Id:int}"
+@using Factura.Frontend.Models
+
+<PageTitle>@(Id.HasValue ? "Editar Producto" : "Nuevo Producto")</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h4>@(Id.HasValue ? "Editar Producto" : "Nuevo Producto")</h4>
+                </div>
+                <div class="card-body">
+                    @if (loading)
+                    {
+                        <div class="text-center">
+                            <div class="spinner-border text-success" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <EditForm Model="@producto" OnValidSubmit="@GuardarProducto">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label">Nombre *</label>
+                                <InputText class="form-control" @bind-Value="producto.Nombre" />
+                                <ValidationMessage For="@(() => producto.Nombre)" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Descripción</label>
+                                <InputTextArea class="form-control" rows="3" @bind-Value="producto.Descripcion" />
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Precio *</label>
+                                    <InputNumber class="form-control" @bind-Value="producto.Precio" />
+                                    <ValidationMessage For="@(() => producto.Precio)" />
+                                </div>
+
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Stock *</label>
+                                    <InputNumber class="form-control" @bind-Value="producto.Stock" />
+                                    <ValidationMessage For="@(() => producto.Stock)" />
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Categoría</label>
+                                    <InputText class="form-control" @bind-Value="producto.Categoria" />
+                                </div>
+
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Estado</label>
+                                    <div class="form-check form-switch mt-2">
+                                        <InputCheckbox class="form-check-input" @bind-Value="producto.Activo" id="activoSwitch" />
+                                        <label class="form-check-label" for="activoSwitch">
+                                            @(producto.Activo ? "Activo" : "Inactivo")
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(mensajeError))
+                            {
+                                <div class="alert alert-danger">
+                                    @mensajeError
+                                </div>
+                            }
+
+                            <div class="d-flex justify-content-between">
+                                <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                    <i class="bi bi-x-circle"></i> Cancelar
+                                </button>
+                                <button type="submit" class="btn btn-success" disabled="@guardando">
+                                    @if (guardando)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    }
+                                    <i class="bi bi-save"></i> Guardar
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
